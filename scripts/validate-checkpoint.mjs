@@ -5,6 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { scanSecrets } from "./secret-guard.mjs";
 
 const VALID_MODES = new Set([
@@ -37,6 +38,14 @@ const REQUIRED_TOP_KEYS = [
   "nextAction",
 ];
 
+export function buildFindingFingerprint(finding) {
+  if (!Array.isArray(finding?.files) || finding.files.length === 0 || !finding?.category) return null;
+  const loc = String(finding.files[0]).replace(/\\/g, "/").trim();
+  const cat = String(finding.category).toLowerCase().trim();
+  const title = String(finding.title || "").toLowerCase().trim();
+  return `${loc}|${cat}|${title}`;
+}
+
 function validateCheckpoint(data) {
   const errors = [];
   const warnings = [];
@@ -61,7 +70,7 @@ function validateCheckpoint(data) {
     if (typeof reserve !== "number" || reserve < 0 || reserve > 100) {
       errors.push("budget.validationReservePct must be a number between 0 and 100.");
     } else if (reserve < 15) {
-      warnings.push(`budget.validationReservePct is ${reserve}% (<15% recommended reserve for validation & synthesis).`);
+      errors.push(`budget.validationReservePct is ${reserve}% (minimum 15% required reserve for validation & synthesis).`);
     }
     if (typeof data.budget.source !== "string" || !data.budget.source.trim()) {
       errors.push('budget.source must specify origin (e.g., "user_estimate", "runtime_api", "timebox").');
@@ -114,8 +123,8 @@ function validateCheckpoint(data) {
       if (finding.classification === "confirmed" && (!finding.evidence || !String(finding.evidence).trim())) {
         errors.push(`findings[${i}] is "confirmed" but lacks verifiable evidence.`);
       }
-      if (Array.isArray(finding.files) && finding.files.length > 0 && finding.category) {
-        const fp = `${finding.files[0]}|${finding.category}|${String(finding.title || "").toLowerCase().trim()}`;
+      const fp = buildFindingFingerprint(finding);
+      if (fp) {
         if (fingerprints.has(fp)) errors.push(`Duplicate finding fingerprint at findings[${i}]: "${fp}".`);
         else fingerprints.add(fp);
       }
@@ -172,4 +181,9 @@ function main() {
   );
 }
 
-main();
+const isMain = process.argv[1] && (
+  process.platform === "win32"
+    ? path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
+    : path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+);
+if (isMain) main();

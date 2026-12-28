@@ -135,9 +135,6 @@ function walkRepo(root, maxFiles) {
 
       if (entry.isDirectory()) {
         if (IGNORED_DIRS.has(entry.name)) continue;
-        if (rel === ".github/workflows" || rel.startsWith(".github/workflows/")) {
-          // still walk to record workflow files
-        }
         stack.push(fullPath);
         continue;
       }
@@ -209,8 +206,8 @@ function detectPackages(root, manifests) {
   };
 }
 
-function detectSizeClass(approxLoc, subpkgCount, manifestsCount) {
-  if (subpkgCount >= 3 || manifestsCount >= 6) return "monorepo";
+function detectSizeClass(approxLoc, subpkgCount, workspacesCount, packageManifestCount, hasMonorepoConfig) {
+  if (subpkgCount >= 2 || workspacesCount >= 1 || hasMonorepoConfig || packageManifestCount >= 3) return "monorepo";
   if (approxLoc >= 50000) return "large";
   if (approxLoc >= 8000) return "medium";
   return "small";
@@ -221,7 +218,7 @@ function inspectGit(root, days, withRemote) {
   if (!isGit) return { isGit: false };
 
   const branch = safeExec("git", ["branch", "--show-current"], root) || "(detached)";
-  const statusRaw = safeExec("git", ["status", "--porcelain"], root) || "";
+  const statusRaw = safeExec("git", ["-c", "core.quotePath=false", "status", "--porcelain", "--", "."], root) || "";
   const statusLines = statusRaw ? statusRaw.split(/\r?\n/).filter(Boolean) : [];
   const dirtyFiles = statusLines.slice(0, 30).map((line) => line.trim());
   const lastCommit = safeExec("git", ["log", "-1", "--format=%h %ad %s", "--date=short"], root);
@@ -231,7 +228,7 @@ function inspectGit(root, days, withRemote) {
   const stashCount = stashRaw ? stashRaw.split(/\r?\n/).filter(Boolean).length : 0;
   const commitCount = Number.parseInt(safeExec("git", ["rev-list", "--count", "HEAD"], root) || "0", 10) || 0;
 
-  const logNames = safeExec("git", ["log", `--since=${days} days ago`, "--name-only", "--pretty=format:"], root) || "";
+  const logNames = safeExec("git", ["-c", "core.quotePath=false", "log", `--since=${days} days ago`, "--name-only", "--pretty=format:", "--", "."], root) || "";
   const churn = new Map();
   for (const rawLine of logNames.split(/\r?\n/)) {
     const f = rawLine.trim().replace(/\\/g, "/");
@@ -363,11 +360,14 @@ function main() {
     .slice(0, 8)
     .map(([ext, count]) => ({ ext, count }));
 
+  const hasMonorepoConfig = walked.manifests.some((m) => /(?:^|\/)(?:pnpm-workspace\.yaml|lerna\.json|nx\.json|turbo\.json)$/i.test(m));
+  const packageManifestCount = walked.manifests.filter((m) => !/(?:^|\/)tsconfig.*\.json$/i.test(m) && !/(?:^|\/)(?:pnpm-workspace\.yaml|lerna\.json|nx\.json|turbo\.json)$/i.test(m)).length;
+
   const report = {
     generatedAt: new Date().toISOString(),
     target: args.target,
     platform: { os: process.platform, arch: process.arch, node: process.version },
-    sizeClass: detectSizeClass(walked.approxLoc, packages.detectedSubpackages.length, walked.manifests.length),
+    sizeClass: detectSizeClass(walked.approxLoc, packages.detectedSubpackages.length, packages.workspaces.length, packageManifestCount, hasMonorepoConfig),
     files: {
       totalFiles: walked.totalFiles,
       sourceFiles: walked.sourceFiles,

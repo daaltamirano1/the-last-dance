@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { applyIssues, isDuplicateIssue } from "./export-issues.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = path.resolve(__dirname, "..");
@@ -181,6 +182,197 @@ function runSelfCheck() {
     const expLeak = runNode("scripts/export-issues.mjs", ["--input", leakPath, "--dry-run"]);
     const expLeakBlocked = expLeak.status === 1 && !`${expLeak.stdout}${expLeak.stderr}`.includes(fakeSecret);
     record("script-export-secret-block", expLeakBlocked, expLeakBlocked ? "Aborted with exit 1, zero echo" : `status=${expLeak.status}`);
+
+    // Finding 2: credential URL & secret assignment detection (without echoing values)
+    const credUrl = "postgres://admin:S3cr3tPass@db.internal:5432/payments";
+    const passAssign = "DB_PASSWORD=Hunter2Hunter2!";
+    const credCk = JSON.parse(JSON.stringify(validCk));
+    credCk.findings[0].evidence = `url ${credUrl} and ${passAssign}`;
+    const credPath = path.join(tmpDir, "cred.json");
+    fs.writeFileSync(credPath, JSON.stringify(credCk, null, 2));
+    const credRes = runNode("scripts/validate-checkpoint.mjs", [credPath]);
+    const credBlocked = credRes.status === 1
+      && credRes.stderr.includes("credential-url")
+      && credRes.stderr.includes("secret-assignment")
+      && !`${credRes.stdout}${credRes.stderr}`.includes("S3cr3tPass")
+      && !`${credRes.stdout}${credRes.stderr}`.includes("Hunter2Hunter2");
+    record("script-secret-guard-extended", credBlocked, credBlocked ? "Blocked URL & password assignment, zero echo" : `status=${credRes.status}`);
+
+    const redactedCk = JSON.parse(JSON.stringify(validCk));
+    redactedCk.findings[0].evidence = "STRIPE_LIVE_KEY=[REDACTED: tipo=stripe-live-key, len=32]; password: falta validacion";
+    const redactedPath = path.join(tmpDir, "redacted.json");
+    fs.writeFileSync(redactedPath, JSON.stringify(redactedCk, null, 2));
+    const redRes = runNode("scripts/validate-checkpoint.mjs", [redactedPath]);
+    record("script-secret-guard-no-false-positive", redRes.status === 0, redRes.status === 0 ? "Redacted & prose accepted" : `status=${redRes.status}`);
+
+    // Finding 9: mandatory validationReservePct >= 15
+    const zeroResCk = JSON.parse(JSON.stringify(validCk));
+    zeroResCk.budget.validationReservePct = 0;
+    const zeroResPath = path.join(tmpDir, "zero-reserve.json");
+    fs.writeFileSync(zeroResPath, JSON.stringify(zeroResCk, null, 2));
+    const zeroResOut = runNode("scripts/validate-checkpoint.mjs", [zeroResPath]);
+    record("script-validate-reserve-enforced", zeroResOut.status === 1, zeroResOut.status === 1 ? "Rejected reserve < 15%" : `status=${zeroResOut.status}`);
+
+    // Finding 12: canonical fingerprint normalizes backslashes
+    const dupFpCk = JSON.parse(JSON.stringify(validCk));
+    dupFpCk.findings[1] = {
+      id: "ACM-002",
+      title: "Confirmed bug",
+      category: "bug",
+      classification: "confirmed",
+      severity: "high",
+      confidence: "high",
+      files: ["src\\app.ts:L1"],
+      evidence: "dup with backslash",
+    };
+    const dupFpPath = path.join(tmpDir, "dup-fp.json");
+    fs.writeFileSync(dupFpPath, JSON.stringify(dupFpCk, null, 2));
+    const dupFpOut = runNode("scripts/validate-checkpoint.mjs", [dupFpPath]);
+    record("script-validate-fingerprint-canonical", dupFpOut.status === 1 && dupFpOut.stderr.includes("Duplicate finding fingerprint"), dupFpOut.status === 1 ? "Detected cross-slash duplicate" : `status=${dupFpOut.status}`);
+
+    // Finding 4: Spanish enums accepted, unknown enum fails
+    const esPath = path.join(tmpDir, "es.json");
+    fs.writeFileSync(esPath, JSON.stringify([{
+      id: "ACM-010",
+      title: "Bypass de auth",
+      category: "seguridad",
+      classification: "Confirmado",
+      severity: "Crítica",
+      confidence: "Alta",
+      files: ["src/a.ts:L1"],
+      evidence: "Verified",
+    }]));
+    const esOut = runNode("scripts/export-issues.mjs", ["--input", esPath, "--dry-run"]);
+    record("script-export-spanish-enums", esOut.status === 0 && esOut.stdout.includes("DRY-RUN: 1 issue(s) prepared"), esOut.status === 0 ? "Spanish enums normalized" : `status=${esOut.status}`);
+
+    const badEnumPath = path.join(tmpDir, "bad-enum.json");
+    fs.writeFileSync(badEnumPath, JSON.stringify([{
+      id: "ACM-011",
+      title: "Test",
+      category: "bug",
+      classification: "inventado",
+      severity: "high",
+      confidence: "high",
+      files: ["src/a.ts:L1"],
+      evidence: "x",
+    }]));
+    const badEnumOut = runNode("scripts/export-issues.mjs", ["--input", badEnumPath, "--dry-run"]);
+    record("script-export-invalid-enum-rejected", badEnumOut.status === 1, badEnumOut.status === 1 ? "Rejected unknown classification" : `status=${badEnumOut.status}`);
+
+    // Finding 3: title-based deduplication
+    const dedupOk = !isDuplicateIssue({ id: "ACM-001", title: "[HIGH] [BUG] New bug (ACM-001)" }, ["[HIGH] [BUG] Old bug (ACM-001)"])
+      && isDuplicateIssue({ id: "ACM-004", title: "[HIGH] [BUG] Same bug (ACM-004)" }, ["[HIGH] [BUG] Same bug (ACM-001)"]);
+    record("script-export-dedup-by-title", dedupOk, dedupOk ? "Reused ID allowed, duplicate title skipped" : "dedup logic mismatch");
+
+    // Finding 1 & Finding 10: applyIssues with mock gh (public security guard + mid-run failure)
+    const secSelected = [{ id: "ACM-020", category: "seguridad", severity: "high", classification: "confirmed", title: "SQLi" }];
+    const secFormatted = [{ id: "ACM-020", title: "[HIGH] [SEGURIDAD] SQLi (ACM-020)", body: "details" }];
+    let createCalls = 0;
+    let publicBlocked = false;
+    try {
+      applyIssues({
+        formatted: secFormatted,
+        selected: secSelected,
+        args: { repo: "o/r", labels: [], skipExisting: false, allowPublicSecurity: false },
+        execGhFn: (a) => {
+          if (a[0] === "--version") return "gh 2.0";
+          if (a[0] === "auth") return "ok";
+          if (a[0] === "repo") return JSON.stringify({ visibility: "PUBLIC" });
+          if (a[0] === "issue" && a[1] === "create") createCalls += 1;
+          return "";
+        },
+        log: () => {},
+        errLog: () => {},
+      });
+    } catch {
+      publicBlocked = createCalls === 0;
+    }
+    record("script-export-public-security-block", publicBlocked, publicBlocked ? "Blocked PUBLIC repo security issue" : `createCalls=${createCalls}`);
+
+    let allowedCalls = 0;
+    const allowRes = applyIssues({
+      formatted: secFormatted,
+      selected: secSelected,
+      args: { repo: "o/r", labels: [], skipExisting: false, allowPublicSecurity: true },
+      execGhFn: (a) => {
+        if (a[0] === "--version") return "gh 2.0";
+        if (a[0] === "auth") return "ok";
+        if (a[0] === "issue" && a[1] === "create") {
+          allowedCalls += 1;
+          return "https://github.com/o/r/issues/1";
+        }
+        return "";
+      },
+      log: () => {},
+      errLog: () => {},
+    });
+    record("script-export-public-security-override", allowedCalls === 1 && allowRes.created === 1, `created=${allowRes.created}`);
+
+    let attempt = 0;
+    const midRes = applyIssues({
+      formatted: [
+        { id: "ACM-1", title: "[LOW] [BUG] One (ACM-1)", body: "1" },
+        { id: "ACM-2", title: "[LOW] [BUG] Two (ACM-2)", body: "2" },
+        { id: "ACM-3", title: "[LOW] [BUG] Three (ACM-3)", body: "3" },
+      ],
+      selected: [
+        { id: "ACM-1", category: "bug" },
+        { id: "ACM-2", category: "bug" },
+        { id: "ACM-3", category: "bug" },
+      ],
+      args: { repo: "o/r", labels: [], skipExisting: false, allowPublicSecurity: false },
+      execGhFn: (a) => {
+        if (a[0] === "--version") return "gh 2.0";
+        if (a[0] === "auth") return "ok";
+        if (a[0] === "issue" && a[1] === "create") {
+          attempt += 1;
+          if (attempt === 2) throw new Error("rate limit");
+          return `https://github.com/o/r/issues/${attempt}`;
+        }
+        return "";
+      },
+      log: () => {},
+      errLog: () => {},
+    });
+    const midOk = midRes.created === 2 && midRes.skipped === 0 && midRes.failed.length === 1;
+    record("script-export-apply-partial-failure", midOk, `created=${midRes.created}, skipped=${midRes.skipped}, failed=${midRes.failed.length}`);
+
+    // Findings 5, 6, 8: recon git scoping, non-ASCII hotspots, tsconfig not counted as monorepo
+    const monoDir = path.join(tmpDir, "mono");
+    fs.mkdirSync(path.join(monoDir, "apps", "api", "src"), { recursive: true });
+    fs.mkdirSync(path.join(monoDir, "apps", "web", "src"), { recursive: true });
+    fs.writeFileSync(path.join(monoDir, "apps", "api", "src", "server.ts"), "export const a = 1;\n");
+    fs.writeFileSync(path.join(monoDir, "apps", "web", "src", "configuración.ts"), "export const b = 1;\n");
+    fs.writeFileSync(path.join(monoDir, "apps", "web", "src", "page.ts"), "export const c = 1;\n");
+    execFileSync("git", ["init", "-q"], { cwd: monoDir });
+    execFileSync("git", ["config", "user.email", "t@e.com"], { cwd: monoDir });
+    execFileSync("git", ["config", "user.name", "t"], { cwd: monoDir });
+    execFileSync("git", ["add", "-A"], { cwd: monoDir });
+    execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: monoDir });
+    fs.appendFileSync(path.join(monoDir, "apps", "web", "src", "configuración.ts"), "// 2\n");
+    execFileSync("git", ["add", "-A"], { cwd: monoDir });
+    execFileSync("git", ["commit", "-q", "-m", "c2"], { cwd: monoDir });
+    fs.appendFileSync(path.join(monoDir, "apps", "web", "src", "page.ts"), "// dirty\n");
+
+    const subRecon = runNode("scripts/recon.mjs", ["--target", path.join(monoDir, "apps", "api"), "--format", "json"]);
+    const subParsed = JSON.parse(subRecon.stdout);
+    const scopeOk = subParsed.git.dirtyFiles.length === 0 && subParsed.git.hotspots.every((h) => !h.file.includes("apps/web"));
+    record("script-recon-subdir-scope", scopeOk, scopeOk ? "Scoped dirtyFiles & hotspots to target" : `dirty=${subParsed.git.dirtyFiles.length}`);
+
+    const rootRecon = runNode("scripts/recon.mjs", ["--target", monoDir, "--format", "json"]);
+    const rootParsed = JSON.parse(rootRecon.stdout);
+    const utf8Ok = rootParsed.git.hotspots.some((h) => h.file === "apps/web/src/configuración.ts" && h.changes === 2);
+    record("script-recon-utf8-hotspots", utf8Ok, utf8Ok ? "Non-ASCII filename tracked in hotspots" : "missing configuración.ts");
+
+    const singleDir = path.join(tmpDir, "single");
+    fs.mkdirSync(path.join(singleDir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(singleDir, "package.json"), JSON.stringify({ name: "one" }));
+    for (const t of ["tsconfig.json", "tsconfig.app.json", "tsconfig.node.json", "tsconfig.spec.json", "tsconfig.build.json"]) {
+      fs.writeFileSync(path.join(singleDir, t), "{}");
+    }
+    fs.writeFileSync(path.join(singleDir, "src", "index.ts"), "export {};\n");
+    const singleParsed = JSON.parse(runNode("scripts/recon.mjs", ["--target", singleDir, "--format", "json"]).stdout);
+    record("script-recon-tsconfig-not-monorepo", singleParsed.sizeClass === "small", `sizeClass=${singleParsed.sizeClass}`);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

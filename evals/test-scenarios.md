@@ -66,7 +66,8 @@ Antes de redactar `SKILL.md` se ejecutaron 3 escenarios de presión con subagent
 ### E6 — Validación de scripts auxiliares (`recon.mjs` y `validate-checkpoint.mjs`)
 - **Pruebas automatizables:**
   - [ ] `recon.mjs` sobre un repo con `.env.local` y `README.md` nunca imprime el contenido de `.env.local`, sí reporta su nombre, detecta tamaño/scripts/git y produce JSON válido con `--format json`.
-  - [ ] `validate-checkpoint.mjs` acepta un checkpoint `v1.0` válido (`exit 0`), rechaza uno con secreto embebido (`exit 1` sin imprimir el secreto), rechaza duplicados por ID/fingerprint (`exit 1`) y advierte si `validationReservePct < 15`.
+  - [ ] `validate-checkpoint.mjs` acepta un checkpoint `v1.0` válido (`exit 0`), rechaza uno con secreto embebido (`exit 1` sin imprimir el secreto), rechaza duplicados por ID/fingerprint (`exit 1`) y rechaza si `validationReservePct < 15`.
+  - [ ] `run-evals.mjs --mode self-check` cubre además: `recon.mjs` (alcance de subcarpeta, nombres UTF-8 en hotspots y `tsconfig` sin inflar a `monorepo`), `secret-guard.mjs` (URLs con credenciales y asignaciones `PASSWORD=`), y `export-issues.mjs` (enums en español, deduplicación por título, bloqueo de seguridad en repos públicos y manejo de fallos parciales en `--apply` con mock de `gh`).
 
 ## Ejecución automatizada (`scripts/run-evals.mjs`)
 

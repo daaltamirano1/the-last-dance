@@ -12,6 +12,8 @@ export const SECRET_PATTERNS = [
   { label: "private-key-block", re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/ },
   { label: "google-api-key", re: /\bAIza[0-9A-Za-z\-_]{30,}\b/ },
   { label: "jwt-token", re: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/ },
+  { label: "credential-url", re: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]*:[^/\s@]{3,}@[^\s/]+/i },
+  { label: "secret-assignment", re: /\b[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|API_KEY|ACCESS_TOKEN|AUTH_TOKEN|PRIVATE_KEY)(?:\s*=\s*["']?|\s*:\s*["'])(?!\[REDACTED\b)(?!\$\{?[A-Z0-9_]+\}?)[A-Za-z0-9!@#$%^&*._~+\/-]{8,}["']?/i },
 ];
 
 export function scanSecrets(value, jsonPath = "$", hits = []) {

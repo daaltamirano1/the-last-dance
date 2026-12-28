@@ -49,8 +49,9 @@ En cada ola de ejecución:
 Normalizar cada hallazgo con una huella única:
 
 ```text
-fingerprint = ruta_relativa_normalizada + "|" + linea_inicio_o_rango + "|" + categoria + "|" + sintoma_normalizado
+fingerprint = files[0] (ruta con "/" y rango) + "|" + category (minúsculas) + "|" + title (minúsculas, trimmed)
 ```
+*(Implementada de forma canónica en `scripts/validate-checkpoint.mjs` → `buildFindingFingerprint`.)*
 
 - Si dos subagentes reportan el mismo defecto: fusionar evidencias, conservar la reproducción más sólida y anotar ambos orígenes (sube la confianza solo si las rutas de análisis fueron independientes).
 - Si reportan síntomas distintos en la misma línea: mantener separados y enlazar en `dependencias`.

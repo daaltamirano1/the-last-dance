@@ -76,7 +76,7 @@ node scripts/run-evals.mjs --mode self-check
 node scripts/run-evals.mjs --mode score --case E1 --response ruta/respuesta.md
 ```
 
-> `export-issues.mjs` corre en `--dry-run` por defecto, requiere `--apply` y `gh` autenticado para crear issues reales, omite duplicados por ID (`ACM-XXX`) y **aborta sin imprimir el valor** si detecta algún patrón de secreto.
+> `export-issues.mjs` corre en `--dry-run` por defecto, requiere `--apply` y `gh` autenticado para crear issues reales, acepta enums en inglés o español, deduplica por título normalizado, bloquea hallazgos de seguridad en repos públicos salvo `--allow-public-security` y **aborta sin imprimir el valor** si detecta algún patrón de secreto.
 
 ## Requisitos opcionales
 
