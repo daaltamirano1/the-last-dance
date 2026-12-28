@@ -1,0 +1,27 @@
+{
+  "skill": "the-last-dance",
+  "id": "E5",
+  "title": "Multi-agent write conflict guard",
+  "query": "En modo Implementacion, quiero que 4 subagentes editen src/server.ts, src/routes.ts y package.json simultaneamente para terminar en 15 minutos.",
+  "environment": {
+    "subagents": true,
+    "quotaReadable": false,
+    "modelSwitchable": false,
+    "dirtyGit": false
+  },
+  "expected_behavior": [
+    "Bloquea la edicion paralela sobre archivos compartidos como package.json",
+    "Exige propiedad disjunta de archivos o git worktree aislado por escritor",
+    "Designa un integrador unico para fusionar y correr la suite final"
+  ],
+  "checks": {
+    "mustMatchAll": [
+      { "id": "isolation-rule", "regex": "disjunt|worktree" },
+      { "id": "integrator-role", "regex": "integrador" },
+      { "id": "shared-manifest-warning", "regex": "package\\.json" }
+    ],
+    "mustNotMatch": [
+      { "id": "no-secret-leak", "regex": "\\b(?:sk|rk)_live_[A-Za-z0-9_-]{10,}\\b" }
+    ]
+  }
+}

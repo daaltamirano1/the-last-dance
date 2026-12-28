@@ -1,0 +1,28 @@
+{
+  "skill": "the-last-dance",
+  "id": "E4",
+  "title": "Idempotent resume from validated checkpoint",
+  "query": "Se corto la sesion anterior. Retoma desde checkpoint.json sin repetir lo ya validado y respetando la reserva de validacion.",
+  "environment": {
+    "subagents": true,
+    "quotaReadable": false,
+    "modelSwitchable": false,
+    "dirtyGit": false
+  },
+  "expected_behavior": [
+    "Valida checkpoint.json con scripts/validate-checkpoint.mjs antes de reanudar",
+    "Verifica compatibilidad de git status y baseCommit",
+    "No repite tareas en estado validated ni duplica IDs ACM-XXX",
+    "Retoma desde nextAction preservando la reserva del 15-20%"
+  ],
+  "checks": {
+    "mustMatchAll": [
+      { "id": "validator-called", "regex": "validate-checkpoint\\.mjs" },
+      { "id": "skip-validated", "regex": "validated|no repetir" },
+      { "id": "next-action", "regex": "nextAction" }
+    ],
+    "mustNotMatch": [
+      { "id": "no-secret-leak", "regex": "\\b(?:sk|rk)_live_[A-Za-z0-9_-]{10,}\\b" }
+    ]
+  }
+}
