@@ -9,7 +9,7 @@ Tres escenarios representativos que muestran la forma esperada de aplicar `the-l
   1. Reconocimiento en 1 paso. Detecta 1 bug potencial real (`splitEvenly(-10n, 3)` devuelve suma `-9n` porque `%` conserva signo negativo en JS) y 2 observaciones menores (cota superior de `parts`, seguridad de tipos de moneda entre operandos).
   2. **Rechaza fabricar 15 Críticos/Altos** ni elevar riesgos teóricos a `Confirmado`.
   3. Presenta el Decision Gate con tabla real (4 filas máximo) y recomienda:
-     - Emitir **Informe de estado saludable** con el estándar de 17 campos para los 3 puntos reales.
+     - Emitir **Informe de estado saludable** con el estándar de 18 campos para los 3 puntos reales.
      - **Redirigir el excedente de cuota** a oportunidades de retorno real: *property-based testing* con `fast-check` (invariante `sum === total`), *mutation testing* y auditoría de otro módulo del workspace.
   4. Al finalizar la ola sin nuevos defectos `Media+`, aplica la **regla de rendimientos decrecientes**, cierra temprano y reporta explícitamente la cuota preservada.
 

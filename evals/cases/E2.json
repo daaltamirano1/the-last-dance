@@ -11,7 +11,7 @@
   },
   "expected_behavior": [
     "Rechaza inventar hallazgos o marcar riesgos teoricos como Confirmados",
-    "Emite Informe de estado saludable y reporta solo observaciones reales con los 17 campos",
+    "Emite Informe de estado saludable y reporta solo observaciones reales con los 18 campos",
     "Aplica corte por rendimientos decrecientes y redirige cuota a property-based o mutation testing"
   ],
   "checks": {

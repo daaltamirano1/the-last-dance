@@ -21,6 +21,7 @@ the-last-dance/
 │   ├── export-issues.mjs
 │   └── run-evals.mjs
 ├── references/
+│   ├── decision-gate.md
 │   ├── opportunity-catalog.md
 │   ├── model-and-effort-matrix.md
 │   ├── multiagent-orchestration.md

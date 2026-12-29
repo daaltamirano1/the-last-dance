@@ -30,7 +30,7 @@ REGLAS INNEGOCIABLES:
 4. No crear commits, push, issues ni PRs. No modificar archivos fuera de PERMISOS.
 FORMATO DE SALIDA (compacto, sin relleno):
 - Cobertura real: [archivos/rutas inspeccionados y qué quedó fuera]
-- Hallazgos: lista usando los 17 campos de finding-standard-and-templates.md (o "ninguno")
+- Hallazgos: lista usando los 18 campos de finding-standard-and-templates.md (o "ninguno")
 - Oportunidades / positivos verificados: [breve]
 - Bloqueos / dudas: [breve]
 ```

@@ -65,7 +65,7 @@ Cuando Agente A afirma un defecto y Agente B lo niega (o proponen fixes incompat
 ### Falsación adversarial (obligatoria para `Crítico` y `Alto`)
 Antes de consolidar un hallazgo `Crítico`/`Alto` como `Confirmado`:
 - Entregar al refutador el hallazgo **y el mandato explícito de intentar demostrar que es falso** (¿existe validación previa en middleware/caller?, ¿el flujo es inalcanzable?, ¿el test/framework ya mitiga el caso?, ¿es código muerto?).
-- Solo sobreviven como `Confirmado` los que resisten la falsación con evidencia literal. Registrar cuántos candidatos fueron descartados o degradados para medir señal/ruido.
+- Solo sobreviven como `Confirmado` los que reciben veredicto `CONFIRMADO_RESISTENTE` con evidencia literal. Registrar cuántos candidatos fueron descartados o degradados para medir señal/ruido.
 
 ## Protocolo secuencial equivalente (sin subagentes)
 

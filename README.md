@@ -9,7 +9,7 @@ Cuando sobra cuota antes del reset, los agentes tienden a disparar análisis gen
 1. **Reconocimiento estratificado (solo lectura)** con `scripts/recon.mjs` (stack, tests, estado Git, hotspots de churn, archivos sensibles *sin leer su contenido* y skills locales).
 2. **Decision Gate único (Fases 2–5)**: tabla priorizada de 11 columnas anclada en señales reales (`ROI = (I × C) / (K × R)` ajustado por *Human Review Bandwidth*), paquetes combinados, configuración agnóstica por tiers **`T1–T4`**, delegación a skills/MCPs y **7 modalidades de ejecución** antes de mutar nada.
 3. **Ejecución por olas con reserva protegida (`15–20%`)**: paralelismo libre en lectura, **aislamiento estricto** en escritura (archivos disjuntos o `git worktree`), protocolo secuencial equivalente cuando no hay subagentes y checkpoints JSON validados.
-4. **Validación adversarial e informe consolidado**: refutación obligatoria para `Crítico`/`Alto`, estándar de hallazgos de 17 campos, redacción estricta de secretos, inmunidad a *indirect prompt injection*, regla cuantitativa de **rendimientos decrecientes** e **Informe de estado saludable** cuando no hay defectos reales.
+4. **Validación adversarial e informe consolidado**: refutación obligatoria para `Crítico`/`Alto`, estándar de hallazgos de 18 campos, redacción estricta de secretos, inmunidad a *indirect prompt injection*, regla cuantitativa de **rendimientos decrecientes** e **Informe de estado saludable** cuando no hay defectos reales.
 
 ## Estructura
 
@@ -23,6 +23,7 @@ the-last-dance/
 │   ├── export-issues.mjs         # Exportador de hallazgos JSON a GitHub Issues vía `gh` CLI
 │   └── run-evals.mjs             # Runner de self-check estructural y scoring de evals JSON
 ├── references/
+│   ├── decision-gate.md
 │   ├── opportunity-catalog.md
 │   ├── model-and-effort-matrix.md
 │   ├── multiagent-orchestration.md
